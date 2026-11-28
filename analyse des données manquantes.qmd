@@ -1,0 +1,72 @@
+---
+title: "Untitled"
+format: html
+editor: visual
+---
+
+```{r}
+library(naniar)
+library(dplyr)
+library(ggplot2)
+```
+
+```{r}
+dvf <- read.csv2("dvf 2.csv")
+```
+
+```{r}
+miss_var_summary(dvf)
+```
+
+Seulemen geompar_x, geompar_y, distance_mer_km, distance_route_km et valeurfonc ont des valeurs manquantes
+
+Voyons si des valeurs manquent en même temps
+
+```{r}
+gg_miss_upset(dvf)
+```
+
+Les observations manquantes des variables géographiques sont toutes les mêmes, et celles de valeurfonc sont toutes différentes.
+
+Valeur manquante géographique par type de bien
+
+```{r}
+dvf |>
+  group_by(libtypbien) |>
+  summarise(n = n(),
+            across(c(valeurfonc,geompar_x), ~ round(100 * mean(is.na(.)), 2)))
+```
+
+```{r}
+dvf |>
+  group_by(coddep) |>
+  summarise(n = n(),
+            pct_na_geo = round(100 * mean(is.na(geompar_x)), 2),
+            .groups = "drop") |>
+  arrange(desc(pct_na_geo))
+
+
+```
+
+Majorité de valeur manquante dans le 44.
+
+```{r}
+dvf |>
+  group_by(anneemut) |>
+  summarise(n = n(),
+            pct_na_geo = round(100 * mean(is.na(geompar_x)), 2),
+            .groups = "drop") |>
+  arrange(desc(pct_na_geo))
+```
+
+Majorité de valeurs manquantes en 2014 et en 2015 après plus aucune
+
+```{r}
+dvf$
+dvf |>
+  group_by() |>
+  summarise(n = n(),
+            pct_na_geo = round(100 * mean(is.na(geompar_x)), 2),
+            .groups = "drop") |>
+  arrange(desc(pct_na_geo))
+```
