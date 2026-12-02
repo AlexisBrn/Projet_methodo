@@ -11,7 +11,7 @@ library(tidyverse)
 ```
 
 ```{r}
-dvf <- read.csv2("dvf.csv", sep = ";")
+dvf <- read.csv2("dvf_3.csv", sep = ",")
 ```
 
 ```{r}
@@ -98,8 +98,8 @@ dvf |>
 3 349 mutations (soit \~0.38% des mutations) sont des mutations qui concernent des bâtiments à cheval sur plusieurs communes
 
 ```{r}
-boxplot(dvf$valeurfonc)
-boxplot(log(dvf$valeurfonc))
+boxplot(as.numeric(dvf$valeurfonc))
+boxplot(log(as.numeric(dvf$valeurfonc)))
 ```
 
 ```{r}
@@ -112,6 +112,9 @@ boxplot(dvf$sbati)
 library(dplyr)
 library(ggplot2)
 library(lubridate)
+
+dvf <- dvf |> 
+  mutate(valeurfonc = as.numeric(valeurfonc))
 
 # Préparation des données
 evolution_prix <- dvf %>%
@@ -169,16 +172,47 @@ ggplot(evolution_prix,
   ) +
   theme_minimal()
 ```
-
+Les mutations selo le mois : il y en a plus en juin, juillet et décembre
 ```{r}
+mutations <- dvf |>
+  distinct(libnatmut) #6 types de mutations
+  
+mut_par_mois <- dvf |> 
+  count(moismut, name = "nb_mutations")
+
+ggplot(mut_par_mois, aes(x = factor(moismut), y = nb_mutations)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = format(nb_mutations, big.mark = " ")),
+            vjust = -0.5, size = 3.5) +
+  scale_y_continuous(labels = scales::label_number(big.mark = " "),
+                     expand = expansion(mult = c(0, 0.1))) +
+  labs(title = "Nombre de mutations par mois",
+       x = "Mois de mutation",
+       y = "Nombre de mutations") +
+  theme_minimal()
 ```
 
+Surface moyenne et médiane 
 ```{r}
+surface <- dvf$sterr
+surface <- as.numeric(surface)
 
+mean(surface)
+median(surface)
 ```
 
+Quasiment 2 fois plus de ventes de maisons que d'appartements. Et grosses disparités selon le département, la proportion est bien plus faible dans le 35 et dans le 44.
 ```{r}
+sum(dvf$nblocmai)
+sum(dvf$nblocapt)
 
+dvf |>
+  group_by(coddep) |>
+  summarise(nblocmai = sum(nblocmai, na.rm = TRUE))
+
+dvf |>
+  group_by(coddep) |>
+  summarise(nblocapt = sum(nblocapt, na.rm = TRUE))
 ```
 
 ```{r}
