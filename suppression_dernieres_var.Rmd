@@ -1,0 +1,18 @@
+---
+title: "Suppression dernires var"
+format: html
+editor: visual
+---
+
+## Suppression des variables inutiles de la table
+
+```{r}
+dvf <- read.csv2("dvf.csv", sep = ";")
+```
+
+
+```{r}
+dvf <- dvf |> 
+  select(-c(datemut, nblot, nbcomm, nbsection, nbpar, l_idpar, nbparmut, l_idparmut, nbvolmut, l_idlocmut, nblocact, sbatact, codtypebien, sbatmai, sbatapt, nblocmai, nblocapt, sapt1app, sapt2app, sapt3app, sapt4app, sapt5app, smai1pp, smai2pp, smai3pp, smai4pp, smai5pp))
+```
+
