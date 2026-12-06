@@ -8,6 +8,7 @@ editor: visual
 library(naniar)
 library(dplyr)
 library(ggplot2)
+library(purrr)
 ```
 
 ```{r}
@@ -18,7 +19,7 @@ dvf <- read.csv2("dvf 2.csv")
 miss_var_summary(dvf)
 ```
 
-Seulemen geompar_x, geompar_y, distance_mer_km, distance_route_km et valeurfonc ont des valeurs manquantes
+Seulement geompar_x, geompar_y, distance_mer_km, distance_route_km et valeurfonc ont des valeurs manquantes
 
 Voyons si des valeurs manquent en même temps
 
@@ -70,3 +71,11 @@ dvf |>
             .groups = "drop") |>
   arrange(desc(pct_na_geo))
 ```
+
+
+```{r}
+dvf <- dvf |> 
+  filter(!is.na(geompar_x), !is.na(geompar_y))
+```
+
+On retire les observations avec des NA géographiques
