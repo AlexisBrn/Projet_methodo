@@ -215,6 +215,77 @@ dvf |>
   summarise(nblocapt = sum(nblocapt, na.rm = TRUE))
 ```
 
+Stats desc sur la distance à une grande route
+```{r}
+dist <- function(v) {
+  q <- quantile(v, c(0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99))
+  tibble(
+    moyenne = mean(v),
+    mediane = median(v),
+    ecart_type = sd(v),
+    variance = var(v),
+    coef_variation = sd(v)/mean(v),
+    etendue = max(v) - min(v),
+    minimum = min(v),
+    maximum = max(v)
+  )
+}
+
+dist(dvf$distance_route_km)
+```
+
+```{r}
+ggplot(dvf, aes(x = distance_route_km)) +
+  geom_histogram(aes(y = after_stat(count/sum(count))),
+                 bins = 30, fill = "steelblue", color = "white") +
+  scale_x_continuous(breaks = scales::breaks_width(2)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "Distribution de la distance à une grande route",
+       x = "Distance à une grande route", y = "Proportion de mutations") +
+  theme_minimal()
+```
+```{r}
+dvf |> 
+  filter(distance_route_km >= 14) |> 
+  count()
+```
+
+```{r}
+ggplot(dvf, aes(x = distance_route_km)) +
+  geom_density(fill = "steelblue", alpha = 0.4) +
+  theme_minimal()
+```
+
+```{r}
+ggplot(dvf, aes(x = distance_route_km)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30,
+                 fill = "steelblue", color = "white") +
+  geom_density(color = "blue", linewidth = 1) +
+  theme_minimal()
+```
+
+```{r}
+ggplot(dvf, aes(y = distance_route_km)) +
+  geom_boxplot(fill = "steelblue", alpha = 0.5) +
+  theme_minimal()
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
 ```{r}
 
 ```
