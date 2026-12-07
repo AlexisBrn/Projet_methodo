@@ -41,6 +41,29 @@ sum(is.na(dvf$code_canton))
 ##3 789 observations sans canton car pas de coordonnées géographiques sur ces dernières
 
 dvf <- dvf |> 
+  mutate(libclasses = case_when(
+    distance_mer_km <= 0.05 ~ "50 mètres ou moins",
+    distance_mer_km <= 0.1 ~ "50 à 100 mètres",
+    distance_mer_km <= 0.2 ~ "100 à 200 mètres",
+    distance_mer_km <= 0.5 ~ "200 à 500 mètres",
+    distance_mer_km <= 1 ~ "500 mètres à 1km",
+    distance_mer_km <= 2 ~ "1 à 2 kilomètres",
+    distance_mer_km <= 5 ~ "2 à 5 kilomètres",
+    distance_mer_km > 5 ~ "Plus de 5 kilomètres"
+  ))
+
+dvf <- dvf |> 
+  mutate(classes = case_when(
+    distance_mer_km <= 0.05 ~ 0,
+    distance_mer_km <= 0.1 ~ 1,
+    distance_mer_km <= 0.2 ~ 2,
+    distance_mer_km <= 0.5 ~ 3,
+    distance_mer_km <= 1 ~ 4,
+    distance_mer_km <= 2 ~ 5,
+    distance_mer_km <= 5 ~ 6,
+    distance_mer_km > 5 ~ 7
+  ))
+dvf <- dvf |> 
   select(-id_row)
 
 write.csv(dvf, "dvf_3.csv", row.names = FALSE)
