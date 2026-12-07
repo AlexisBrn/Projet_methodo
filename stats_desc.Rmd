@@ -270,6 +270,117 @@ ggplot(dvf, aes(y = distance_route_km)) +
   theme_minimal()
 ```
 
+Statistiques descriptives sur la distance à la mer
+
+```{r}
+dist(dvf$distance_mer_km)
+
+```
+
+```{r}
+ggplot(dvf, aes(x = distance_mer_km)) +
+  geom_histogram(aes(y = after_stat(count/sum(count))),
+                 bins = 30, fill = "steelblue", color = "white") +
+  scale_x_continuous(breaks = scales::breaks_width(2)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "Distribution de la distance à la mer",
+       x = "Distance à la mer", y = "Proportion de mutations") +
+  theme_minimal()
+```
+
+```{r}
+ggplot(dvf, aes(x = distance_mer_km)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30,
+                 fill = "steelblue", color = "white") +
+  geom_density(color = "blue", linewidth = 1) +
+  theme_minimal()
+```
+
+```{r}
+ggplot(dvf, aes(y = distance_mer_km)) +
+  geom_boxplot(fill = "steelblue", alpha = 0.5) +
+  theme_minimal()
+```
+
+```{r}
+mer <- as.data.frame(dvf$distance_mer_km)
+
+mer <- mer |> 
+  rename(distance_mer_km = `dvf$distance_mer_km`)
+
+mer <- mer |>
+  mutate(libclasses = case_when(
+    distance_mer_km <= 0.05 ~ "50 mètres ou moins",
+    distance_mer_km <= 0.1 ~ "50 à 100 mètres",
+    distance_mer_km <= 0.2 ~ "100 à 200 mètres",
+    distance_mer_km <= 0.5 ~ "200 à 500 mètres",
+    distance_mer_km <= 1 ~ "500 mètres à 1km",
+    distance_mer_km <= 2 ~ "1 à 2 kilomètres",
+    distance_mer_km <= 5 ~ "2 à 5 kilomètres",
+    distance_mer_km > 5 ~ "Plus de 5 kilomètres"
+  ))
+
+mer <- mer |>
+  mutate(classes = case_when(
+    distance_mer_km <= 0.05 ~ 0,
+    distance_mer_km <= 0.1 ~ 1,
+    distance_mer_km <= 0.2 ~ 2,
+    distance_mer_km <= 0.5 ~ 3,
+    distance_mer_km <= 1 ~ 4,
+    distance_mer_km <= 2 ~ 5,
+    distance_mer_km <= 5 ~ 6,
+    distance_mer_km > 5 ~ 7
+  ))
+
+correspondance <- mer |>
+  distinct(classes, libclasses) |>
+  arrange(classes)
+
+correspondance
+
+mer <- mer |>
+  mutate(libclasses_f = factor(libclasses, levels = correspondance$libclasses))
+
+summary(mer$classes)
+```
+
+```{r}
+ggplot(mer, aes(x = libclasses_f)) +
+  geom_bar(fill = "steelblue", color = "white") +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5, size = 3.5) +
+  scale_y_continuous(labels = scales::label_number(big.mark = " "),
+                     expand = expansion(mult = c(0, 0.08))) +
+  labs(title = "Distribution des distances à la mer",
+       x = "Distance à la mer",
+       y = "Effectif") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
 ```{r}
 
 ```
