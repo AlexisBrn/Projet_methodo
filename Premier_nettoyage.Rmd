@@ -58,6 +58,33 @@ dvf <- dvf |>
             vefa,       # vrai si la mutation est une Vente en l'état futur d'achèvement (VEFA)
             nbdispo,    # nombre de dispositions associées à la mutation
             nbsuf,      # nombre de subdivisions fiscales composant l'ensemble des parcelles ayant muté
+            datemut,
+            nblot,
+            nbcomm,
+            nbsection,
+            nbpar,
+            l_idpar,
+            nbparmut,
+            l_idparmut,
+            nbvolmut,
+            l_idlocmut,
+            nblocact,
+            sbatact,
+            codtypebien,
+            sbatmai,
+            sbatapt,
+            nblocmai,
+            nblocapt,
+            sapt1app,
+            sapt2app,
+            sapt3app,
+            sapt4app,
+            sapt5app,
+            smai1pp,
+            smai2pp,
+            smai3pp,
+            smai4pp,
+            smai5pp
             ))
 ```
 Transformation des variables si besoin
@@ -111,6 +138,35 @@ dvf$distance_mer_km[pas_coord_na] <- as.numeric(
 ) / 1000
 
 summary(dvf$distance_mer_km)
+```
+
+Stratification de la variable de distance à la mer
+```{r}
+dvf <- dvf |> 
+  mutate(libclasses = case_when(
+    distance_mer_km <= 0.05 ~ "50 mètres ou moins",
+    distance_mer_km <= 0.1 ~ "50 à 100 mètres",
+    distance_mer_km <= 0.2 ~ "100 à 200 mètres",
+    distance_mer_km <= 0.5 ~ "200 à 500 mètres",
+    distance_mer_km <= 1 ~ "500 mètres à 1km",
+    distance_mer_km <= 2 ~ "1 à 2 kilomètres",
+    distance_mer_km <= 5 ~ "2 à 5 kilomètres",
+    distance_mer_km > 5 ~ "Plus de 5 kilomètres"
+  ))
+
+dvf <- dvf |> 
+  mutate(classes = case_when(
+    distance_mer_km <= 0.05 ~ 0,
+    distance_mer_km <= 0.1 ~ 1,
+    distance_mer_km <= 0.2 ~ 2,
+    distance_mer_km <= 0.5 ~ 3,
+    distance_mer_km <= 1 ~ 4,
+    distance_mer_km <= 2 ~ 5,
+    distance_mer_km <= 5 ~ 6,
+    distance_mer_km > 5 ~ 7
+  ))
+dvf <- dvf |> 
+  select(-id_row)
 ```
 
 Création de la variable de distance à une route importante.
@@ -288,6 +344,7 @@ nrow(routes_44)
 # Voir la projection
 st_crs(routes_44)$input
 ```
+
 Assemblage des routes et affichage visuel
 ```{r}
 #routes_35 <- routes_35 |>
@@ -337,6 +394,7 @@ ggplot() +
 
 st_crs(dvf) == st_crs(routes)
 ```
+
 Calcul des distances aux routes
 ```{r}
 # Créer la variable
@@ -363,12 +421,222 @@ dvf$distance_route_km[ok] <- as.numeric(
 summary(dvf$distance_route_km)
 ```
 
+Création de la variable de distance à une grande ville
 ```{r}
-saveRDS(dvf, "dvf.rds")
+library(dplyr)
+library(sf)
+library(jsonlite)
 
-write.csv2(
-  dvf,
-  file = "C:/Users/nolwe/Documents/ENSAI/3A/Projet methodo/Code/dvf.csv",
-  row.names = FALSE
+url <- paste0(
+  "https://geo.api.gouv.fr/communes",
+  "?fields=nom,code,population,centre"
 )
+
+communes_json <- jsonlite::fromJSON(
+  url,
+  simplifyVector = FALSE
+)
+
+# Vérifier que chaque commune possède les informations utiles
+communes <- bind_rows(lapply(communes_json, function(x) {
+
+  if (
+    is.null(x$code) ||
+    is.null(x$nom) ||
+    is.null(x$population) ||
+    length(x$population) != 1 ||
+    is.na(x$population) ||
+    is.null(x$centre$coordinates) ||
+    length(x$centre$coordinates) != 2
+  ) {
+    return(NULL)
+  }
+
+  data.frame(
+    code = x$code,
+    nom = x$nom,
+    population = as.numeric(x$population),
+    longitude = as.numeric(x$centre$coordinates[[1]]),
+    latitude = as.numeric(x$centre$coordinates[[2]])
+  )
+}))
+
+# Conserver les communes de 50 000 habitants ou plus
+grandes_villes <- communes %>%
+  filter(
+    population >= 50000,
+    longitude >= -6,
+    longitude <= 10,
+    latitude >= 41,
+    latitude <= 52
+  ) %>%
+  st_as_sf(
+    coords = c("longitude", "latitude"),
+    crs = 4326
+  ) %>%
+  st_transform(2154)
+
+# Vérification
+print(grandes_villes)
 ```
+
+```{r}
+# 1. Identifier les observations avec coordonnées valides
+ok <- which(
+  !is.na(dvf$geompar_x) &
+  !is.na(dvf$geompar_y) &
+  is.finite(dvf$geompar_x) &
+  is.finite(dvf$geompar_y)
+)
+
+# 2. Créer un objet spatial temporaire
+# Uniquement avec les observations valides
+dvf_points <- st_as_sf(
+  dvf[ok, ],
+  coords = c("geompar_x", "geompar_y"),
+  crs = 2154,
+  remove = FALSE
+)
+
+# 3. Harmoniser la projection des grandes villes
+grandes_villes <- st_transform(grandes_villes, 2154)
+
+# 4. Trouver la grande ville la plus proche
+indice <- st_nearest_feature(
+  dvf_points,
+  grandes_villes
+)
+
+# 5. Initialiser les variables dans DVF
+dvf$distance_grande_ville_km <- NA_real_
+dvf$grande_ville_proche <- NA_character_
+
+# 6. Calculer les distances en kilomètres
+dvf$distance_grande_ville_km[ok] <- as.numeric(
+  st_distance(
+    dvf_points,
+    grandes_villes[indice, ],
+    by_element = TRUE
+  )
+) / 1000
+
+# 7. Récupérer le nom de la grande ville la plus proche
+dvf$grande_ville_proche[ok] <- grandes_villes$nom[indice]
+
+# 8. Vérifications
+summary(dvf$distance_grande_ville_km)
+
+sum(is.na(dvf$distance_grande_ville_km))
+
+dvf %>%
+  count(grande_ville_proche, sort = TRUE) %>%
+  head(15)
+```
+
+Création de la variable de canton
+données : https://www.data.gouv.fr/datasets/contours-des-cantons-electoraux-departementaux-2015?tab=metadata&resource_id=eb8e3a53-4900-4bb5-9064-fc0ed5a8a4a5
+```{r}
+library(dplyr)
+
+cantons <- st_make_valid(cantons)
+
+# vérification : doit renvoyer TRUE
+all(st_is_valid(cantons))
+
+cantons <- st_read("CANTON_FRANCE_region.shp", options = "ENCODING=UTF-8")
+st_crs(cantons) 
+
+cantons <- st_transform(cantons, 2154) |> 
+  filter(DEP %in% c("44", "35", "22", "29", "56"))|>
+  mutate(code_canton = paste0(DEP, CT))
+
+write.csv(cantons, "~/Downloads/cantons.csv", row.names = FALSE)
+
+dvf <- read.csv2("dvf 2.csv", fileEncoding = "UTF-8")
+dvf$id_row <- seq_len(nrow(dvf))
+
+dvf_sf <- dvf |>
+  filter(!is.na(geompar_x), !is.na(geompar_y)) |>
+  st_as_sf(coords = c("geompar_x", "geompar_y"), crs = 2154, remove = FALSE)
+
+joint <- st_join(dvf_sf, cantons[, c("code_canton", "NOMCT")], join = st_within) |>
+  st_drop_geometry() |>
+  select(id_row, code_canton, NOMCT)
+
+manq <- dvf_sf[dvf_sf$id_row %in% joint$id_row[is.na(joint$code_canton)], ]
+if (nrow(manq) > 0) {
+  proche <- st_nearest_feature(manq, cantons)
+  joint$code_canton[match(manq$id_row, joint$id_row)] <- cantons$code_canton[proche]
+  joint$NOMCT[match(manq$id_row, joint$id_row)]       <- cantons$NOMCT[proche]
+}
+
+dvf <- left_join(dvf, joint, by = "id_row") |>
+  rename(canton = NOMCT)
+
+sum(is.na(dvf$code_canton))
+```
+
+## Analyse des valeurs manquantes
+```{r}
+library(naniar)
+library(dplyr)
+library(ggplot2)
+library(purrr)
+
+miss_var_summary(dvf)
+```
+
+Seulement geompar_x, geompar_y, distance_mer_km, distance_route_km et valeurfonc ont des valeurs manquantes
+
+Voyons si des valeurs manquent en même temps
+```{r}
+gg_miss_upset(dvf)
+```
+Les observations manquantes des variables géographiques sont toutes les mêmes, et celles de valeurfonc sont toutes différentes.
+
+Valeur manquante géographique par type de bien
+```{r}
+dvf |>
+  group_by(libtypbien) |>
+  summarise(n = n(),
+            across(c(valeurfonc,geompar_x), ~ round(100 * mean(is.na(.)), 2)))
+```
+
+```{r}
+dvf |>
+  group_by(coddep) |>
+  summarise(n = n(),
+            pct_na_geo = round(100 * mean(is.na(geompar_x)), 2),
+            .groups = "drop") |>
+  arrange(desc(pct_na_geo))
+
+
+```
+
+Majorité de valeur manquante dans le 44.
+```{r}
+dvf |>
+  group_by(anneemut) |>
+  summarise(n = n(),
+            pct_na_geo = round(100 * mean(is.na(geompar_x)), 2),
+            .groups = "drop") |>
+  arrange(desc(pct_na_geo))
+```
+
+Majorité de valeurs manquantes en 2014 et en 2015 après plus aucune
+```{r}
+dvf$
+dvf |>
+  group_by() |>
+  summarise(n = n(),
+            pct_na_geo = round(100 * mean(is.na(geompar_x)), 2),
+            .groups = "drop") |>
+  arrange(desc(pct_na_geo))
+```
+
+
+```{r}
+dvf <- dvf |> 
+  filter(!is.na(geompar_x), !is.na(geompar_y))
+```
+On retire les observations avec des NA géographiques
